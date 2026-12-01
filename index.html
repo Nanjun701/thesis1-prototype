@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thesis 1 Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet lab documentation, few words, the work does the talking
+   IDEA: a project page from a materials lab, where each figure is alive
+   PICTURE: the two printed nodes in a dark room, lit by a particle projection
+   COLOUR and TYPE: white page, black ink; projection colours sampled from the agar plates; Inter + Plex Mono for numbers
+   LAYOUT: one column of large figures with one-line captions, controls as thin text */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0d09);--ink:light-dark(#111111,#ecebe4);--mute:light-dark(#6b6b66,#9a988c);--line:light-dark(#e3e2dc,#2a2820);--room:#0b0a06;--amber:#8f7c41;--gold:#b8a163;--ivory:#f3ead0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:28px 0 8px}
+.meta{font-size:13px;color:var(--mute)}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:500;letter-spacing:-.02em;margin:56px 0 14px;text-wrap:balance}
+.lede{font-size:17px;max-width:62ch;margin:0 0 40px;color:var(--ink)}
+h2{font-size:24px;font-weight:500;letter-spacing:-.01em;margin:0 0 6px}
+section{padding:56px 0 0}
+.cap{font-size:13px;color:var(--mute);margin:10px 0 0;max-width:80ch}
+.cap b{font-weight:500;color:var(--ink)}
+.num,code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+/* viewer */
+.stage{position:relative;background:var(--room);height:min(72vh,760px);min-height:380px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#9a988c;font:13px "IBM Plex Mono",monospace}
+.hud{position:absolute;left:16px;bottom:14px;right:16px;display:flex;justify-content:space-between;gap:12px;color:#d9d3bd;font:12px/1.4 "IBM Plex Mono",monospace;pointer-events:none}
+.hud span{opacity:.8}
+.tag2d{position:absolute;top:14px;right:16px;color:#9a988c;font:12px "IBM Plex Mono",monospace;pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:12px 0;border-bottom:1px solid var(--line)}
+button{font:inherit;font-size:14px;color:var(--ink);background:none;border:0;padding:10px 0;min-height:44px;cursor:pointer;border-bottom:1px solid transparent}
+button[aria-pressed=true]{border-bottom-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bar .sp{flex:1}
+.seg{display:flex;gap:16px}
+.time{display:flex;align-items:center;gap:12px;flex:1 1 260px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:1px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--ink);margin-top:-5.5px}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--ink)}
+/* state */
+.state{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;padding:18px 0 0}
+.st .k{font-size:13px;color:var(--mute)}
+.st .v{font:500 28px/1.2 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.chart{position:relative;height:150px;margin-top:18px}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+/* data */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.strip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:14px 0 6px}
+.strip figure{margin:0;transition:opacity .3s}
+.strip img{width:100%;aspect-ratio:1;display:block;border-radius:50%}
+.strip figcaption{font:11px "IBM Plex Mono",monospace;color:var(--mute);text-align:center;margin-top:4px}
+.strip input{width:100%;font:13px "IBM Plex Mono",monospace;text-align:center;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:6px 0;min-height:32px}
+.curve{position:relative;height:200px}
+.curve svg{position:absolute;inset:0;width:100%;height:100%}
+.lbl{font-size:13px;color:var(--mute);display:flex;justify-content:space-between}
+/* model */
+.toc{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14px;padding:6px 0 0}
+.toc a{color:var(--mute);text-decoration:none;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+.toc a:hover{color:var(--ink)}
+.intro{font-size:17px;max-width:66ch;margin:6px 0 22px}
+.bridge{font-size:17px;max-width:66ch;margin:44px 0 0;color:var(--mute);font-style:italic}
+.todo{border:1px dashed light-dark(#bdbbb2,#4a473b);color:var(--mute);font-size:14px;padding:14px 16px;margin:0 0 22px;max-width:80ch}
+.todo a{color:inherit}
+.fig-img{margin:0}.fig-img img{width:100%;height:auto;display:block}
+.fig-img figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+#why .fig-img{max-width:760px;border:1px solid var(--line)}
+#form .fig-img img{max-width:440px;margin:0 auto;mix-blend-mode:multiply}
+:root[data-theme=dark] #form .fig-img img{mix-blend-mode:normal;background:#fff}
+.ramp{display:flex;align-items:center;gap:10px;font:12px "IBM Plex Mono",monospace;color:var(--mute);max-width:360px;margin-top:18px}
+.ramp i{flex:1;height:8px;background:linear-gradient(90deg,#1c1a0d,#ded6ba)}
+.refs{padding-left:20px;font-size:15px;max-width:80ch}.refs li{margin:8px 0}.refs a{color:var(--ink)}
+a{color:var(--ink)}
+.fr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 40px;padding:16px 0;border-bottom:1px solid var(--line)}
+.fr:first-of-type{border-top:1px solid var(--line)}
+.fx{font:15px/1.8 "IBM Plex Mono",monospace;white-space:pre-wrap}
+.fx .lv{background:light-dark(#f1efe7,#1d1b14);padding:1px 4px}
+.fn{margin:0;font-size:15px;color:var(--ink)}
+.fn small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.basis{max-width:70ch;margin:22px 0 0;font-size:15px}
+details.adj{margin-top:24px}
+details.adj summary{cursor:pointer;font-size:14px;min-height:44px;display:inline-flex;align-items:center;list-style:none;border-bottom:1px solid var(--ink)}
+details.adj summary::-webkit-details-marker{display:none}
+@media(max-width:760px){.fr{grid-template-columns:minmax(0,1fr)}.fx{font-size:13px}}
+.params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 32px;margin-top:28px}
+.p label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.p label .num{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;font-size:13px;color:var(--mute)}
+.copy{font-size:14px}
+footer{padding:72px 0 48px;font-size:13px;color:var(--mute)}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}.params{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.state{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}.params{grid-template-columns:minmax(0,1fr)}h1{margin-top:36px}.stage{height:62vh}pre.f{font-size:13px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+@media(prefers-reduced-motion:reduce){.strip figure{transition:none}}
+
+/* clean lab-page pass: larger text, more air, bold headings, figures wider than text */
+body{font-size:18px;line-height:1.6}
+header{padding:32px 0 0}
+h1{font-size:clamp(44px,7vw,84px);font-weight:600;letter-spacing:-.035em;line-height:1;margin:72px 0 22px}
+.lede{font-size:clamp(20px,2.2vw,24px);line-height:1.45;max-width:30em;margin:0 0 28px}
+h2{font-size:clamp(26px,3vw,34px);font-weight:600;letter-spacing:-.02em;margin:0 0 18px}
+h3{font-size:18px;font-weight:600;margin:0 0 6px}
+section{padding:112px 0 0}
+.intro{font-size:20px;line-height:1.55;max-width:34em;margin:0 0 28px}
+.bridge{font-size:20px;font-style:normal;color:var(--mute);max-width:34em;margin:64px 0 0}
+.cap{font-size:14px;line-height:1.5;margin-top:12px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;max-width:900px;margin:8px 0 36px}
+.pair p{margin:0;font-size:18px}
+.todo{border:0;background:light-dark(#f4f3ef,#1a1914);color:var(--mute);font-size:15px;padding:14px 18px}
+.toc{border-top:1px solid var(--ink);margin-top:56px;padding-top:4px}
+.toc a{color:var(--ink)}
+.basis{font-size:18px;max-width:34em}
+footer{padding-top:120px}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}section{padding-top:80px}.intro,.bridge{font-size:18px}h1{margin-top:44px}}
+
+/* centered, narrower column with side margins */
+.wrap{max-width:980px;padding:0 max(6vw,20px)}
+.stage{height:min(62vh,600px)}
+.steps{list-style:none;padding:0;margin:8px 0 48px;display:grid;gap:28px;max-width:34em;counter-reset:st}
+.steps li{counter-increment:st;position:relative;padding-left:44px}
+.steps li::before{content:counter(st);position:absolute;left:0;top:1px;font:500 14px "IBM Plex Mono",monospace;color:var(--mute)}
+.steps p{margin:0}
+#why .fig-img{max-width:100%}
+
+/* quieter type scale */
+body{font-size:16px;line-height:1.6}
+h1{font-size:clamp(30px,4vw,44px);font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:56px 0 14px}
+.lede{font-size:18px;line-height:1.5;max-width:36em;margin:0 0 40px}
+h2{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0 0 14px}
+h3{font-size:16px}
+section{padding:88px 0 0}
+.intro,.basis,.pair p{font-size:16px;line-height:1.65;max-width:38em}
+.bridge{font-size:16px;margin:48px 0 0}
+.cap{font-size:13px}
+.fn{font-size:15px}.fx{font-size:14px}
+.st .v{font-size:24px}
+.todo{font-size:14px}
+@media(max-width:600px){.intro,.bridge{font-size:16px}section{padding-top:64px}}
+.firsts{max-width:620px;margin-top:8px}
+
+/* image polish */
+.fig-img{margin:0}
+#why .fig-img{border:0;max-width:820px;margin:8px 0 0}
+.firsts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;max-width:560px;margin:12px 0 0}
+.firsts img{width:100%;aspect-ratio:1;object-fit:contain}
+.fig-img.sq{display:flex;flex-direction:column}
+.fig-img.sq img{width:100%;max-width:360px;aspect-ratio:1;object-fit:contain;margin:0 auto}
+.fig-img.sq figcaption{text-align:center;margin-top:12px}
+#form .grid2{max-width:820px;gap:48px}
+.strip{gap:6px}
+.strip img{box-shadow:0 0 0 1px var(--line)}
+.strip figure{opacity:1}
+.strip input{border-bottom-color:transparent;font-size:12px;color:var(--mute)}
+.strip input:hover,.strip input:focus{border-bottom-color:var(--ink);color:var(--ink)}
+.lbl{font-size:13px;margin-bottom:4px}
+.ramp{margin:28px 0 0;max-width:320px}
+#form .cap{text-align:left}
+.plates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;margin:28px 0 0}.plates img{width:100%;aspect-ratio:1;display:block}
+@media(max-width:600px){.plates{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
+
+/* sizing pass */
+.firsts{max-width:380px;gap:20px}
+#why .fig-img{max-width:560px}
+#form .grid2{max-width:600px;gap:32px}
+.fig-img.sq img{max-width:260px}
+.strip .cv{display:block;text-align:center;font-size:12px;color:var(--mute);padding:6px 0}
+
+/* full-width text, centered figures */
+.lede,.intro,.basis,.bridge,.cap,.todo,.pair,.pair p,.steps{max-width:none}
+.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#why .fig-img{margin:8px auto 0}
+.firsts{margin:12px auto 0}
+#form .grid2{margin:22px auto 0}
+.ramp{margin:28px auto 0}
+.fig-img.sq img{margin:0 auto}
+.strips{display:grid;gap:28px}.strips .strip{gap:10px}.strips .strip .cv{font-size:13px}
+.lede,.intro,.basis,.bridge,.pair p,.fn,.refs,.refs li{font-size:16px;line-height:1.65}
+.lede{margin-bottom:28px}
+.ov{margin:48px 0 14px}
+.bridge a{color:inherit}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="meta">Nanjun · Thesis 1 · 2026</div>
+  <h1>Thesis 1 Prototype</h1>
+  <h2 class="ov">Project overview</h2>
+  <p class="lede">Why does a repetitive behavior keep going after you know it harms you and want to stop? Taking body-focused repetitive behaviors (BFRBs) as a representative case, this project maps the mechanisms behind them and makes those mechanisms visible through 3D-printed models and projection.</p>
+</header>
+
+<section id="prototype" style="padding-top:28px">
+  <h2>The prototype</h2>
+  <p class="intro">Two nodes, urge and motor, with a projection that shows how they move within the system.</p>
+  <div class="stage" id="stage"><div class="load" id="load">Loading models…</div><div class="tag2d" id="tag2d"></div>
+    <div class="hud"><span id="hudL">—</span><span id="hudR"></span></div></div>
+  <div class="bar">
+    <button id="play" aria-pressed="false">Pause</button>
+    <div class="seg" role="group" aria-label="View">
+      <button data-v="3d" aria-pressed="true">3D preview</button>
+      <button data-v="2d" aria-pressed="false">Projector output</button>
+      <button data-v="model" aria-pressed="false">Models</button>
+    </div>
+    <div class="time"><span class="num" id="hr" style="font-size:14px;width:44px">12h</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Culture time"></div>
+  </div>
+  <p class="cap"><b>Fig. 1</b> Particles gather on the urge, rush across, and scrape along the motor. One loop plays 12 h → 120 h of growth.</p>
+</section>
+
+
+<section id="why">
+  <h2>Why can't it stop?</h2>
+  <p class="intro">Through my research, I came to see BFRBs as a system shaped by many forces rather than a simple failure of willpower. On one side is a reinforcing loop of urge, action, sensation, relief and habit. On the other are awareness, intention and inhibition, which take effort and are often overridden by that loop.</p>
+  <figure class="fig-img"><img src="assets/system-diagram.png" alt="System diagram of a BFRB: urge, sensory input, motor action, habit learning and reward form a reinforcing loop; awareness, intention to stop and inhibitory control connect only through effortful, conditional links."></figure>
+  <p class="cap"><b>Fig. 2</b> The system I mapped from research. On the left, a loop that reinforces itself: urge, action, sensation, relief, habit. On the right, awareness, intention and inhibition, joined only by effortful links that are often overridden. Noticing is not stopping, and wanting is not doing.</p>
+  <p class="bridge">To visualize these nodes and give them physical form, I cultivated microbes from the hands and used material computation to build the models.</p>
+</section>
+
+<section id="grow">
+  <h2>Why hand bacteria?</h2>
+  <p class="intro">Most BFRBs start at the hands. Cultured from hands, bacteria make the traces of the behavior visible and leave data behind. They also share its sense of spreading: both go on growing, unable to stop, long after you would want them to.</p>
+</section>
+
+<section id="growing">
+  <h2>How was it grown?</h2>
+  <p class="intro">I first planned to use the cultures only as data to shape the models. Once the microbes grew, their forms turned out to carry meaning too. So I started over with a new set of plates, two or three for each node of the system, each inoculated in a way that stands for that node, and recorded the forms as they grew.</p>
+  <div class="grid2 firsts">
+    <figure class="fig-img"><img src="assets/first_1.png" alt="First-attempt plate with a spreading colony"></figure>
+    <figure class="fig-img"><img src="assets/first_2.png" alt="First-attempt plate with a spreading colony and thin strands"></figure>
+  </div>
+  <p class="cap" style="margin-bottom:36px"><b>Fig. 3</b> Two plates from the first attempt, grown for data only. Their forms are what led to the second round.</p>
+  <div class="plates"><img src="assets/plates/p01.png" alt="Culture plate 1"><img src="assets/plates/p02.png" alt="Culture plate 2"><img src="assets/plates/p03.png" alt="Culture plate 3"><img src="assets/plates/p04.png" alt="Culture plate 4"><img src="assets/plates/p05.png" alt="Culture plate 5"><img src="assets/plates/p06.png" alt="Culture plate 6"><img src="assets/plates/p07.png" alt="Culture plate 7"><img src="assets/plates/p08.png" alt="Culture plate 8"><img src="assets/plates/p09.png" alt="Culture plate 9"><img src="assets/plates/p10.png" alt="Culture plate 10"><img src="assets/plates/p11.png" alt="Culture plate 11"><img src="assets/plates/p12.png" alt="Culture plate 12"><img src="assets/plates/p13.png" alt="Culture plate 13"><img src="assets/plates/p14.png" alt="Culture plate 14"><img src="assets/plates/p15.png" alt="Culture plate 15"><img src="assets/plates/p16.png" alt="Culture plate 16"><img src="assets/plates/p17.png" alt="Culture plate 17"><img src="assets/plates/p18.png" alt="Culture plate 18"><img src="assets/plates/p19.png" alt="Culture plate 19"><img src="assets/plates/p20.png" alt="Culture plate 20"><img src="assets/plates/p21.png" alt="Culture plate 21"></div>
+  <p class="cap" style="margin-bottom:36px"><b>Fig. 4</b> The full set of plates, each inoculated in a way that stands for one part of the system. Urge and motor are the first two built into the prototype.</p>
+  <div class="pair">
+    <div><h3>Urge</h3><p>Scabs and uneven skin are what invite picking. I placed grains of rice on the agar to stand in for that texture, then rubbed my fingers back and forth over them. The rice also feeds the bacteria and speeds their growth.</p></div>
+    <div><h3>Motor</h3><p>I inoculated the plate by picking at the agar itself, so the colonies grow along the picking gesture.</p></div>
+  </div>
+  <p class="intro">Each plate was photographed every 12 hours, from 12 h to 120 h. I traced the colonies on every photo; their area is the data behind the model.</p>
+  <div class="strips" style="margin-top:22px">
+    <div><div class="lbl"><span>Urge plate</span><span class="num" id="cu"></span></div><div class="strip" id="stripU"></div></div>
+    <div><div class="lbl"><span>Motor plate</span><span class="num" id="cm"></span></div><div class="strip" id="stripM"></div></div>
+  </div>
+  <div class="curve" id="curve" style="margin-top:20px"><svg id="curveSvg" aria-label="Coverage over time"></svg></div>
+  <p class="cap"><b>Fig. 5</b> Traced colony area as a share of the plate. Solid: urge. Dashed: motor. The numbers under each plate are the same values in %. The urge grows fastest early and keeps going; the motor surges around 60 h.</p>
+  <p class="bridge">These plates gave me two things: form and data. First, form.</p>
+</section>
+
+<section id="form">
+  <h2>From plate to form</h2>
+  <p class="intro">Each traced outline became one 2 mm layer, stacked with the earliest on top and the latest at the base. Seen from above, every ring is twelve hours of growth, which is why a projector pointing down can light the prints hour by hour.</p>
+  <div class="grid2" style="margin-top:22px">
+    <figure class="fig-img sq"><img src="assets/urge_layers.png" alt="Urge print seen from above, layers shaded from dark (12 h) to light (120 h)"><figcaption>Urge</figcaption></figure>
+    <figure class="fig-img sq"><img src="assets/motor_layers.png" alt="Motor print seen from above, layers shaded from dark (12 h) to light (120 h)"><figcaption>Motor</figcaption></figure>
+  </div>
+  <div class="ramp" aria-hidden="true"><span>12 h</span><i></i><span>120 h</span></div>
+  <p class="cap"><b>Fig. 6</b> Both prints from above, shaded by hour. The darkest layer of the motor print is the original picking stroke; in the projection, the motor scrapes back and forth along it.</p>
+  <p class="bridge">The forms became the models. The data decides how the projection moves.</p>
+</section>
+
+<section id="moves">
+  <h2>How does it move?</h2>
+  <p class="intro">Five formulas compute how the projection changes.</p>
+  <div id="formula" style="margin-top:20px"></div>
+  <div class="state">
+    <div class="st"><div class="k">Urge U</div><div class="v" id="sU">0.00</div></div>
+    <div class="st"><div class="k">Threshold θ</div><div class="v" id="sT">1.00</div></div>
+    <div class="st"><div class="k">Picks this loop</div><div class="v" id="sN">0</div></div>
+    <div class="st"><div class="k">Sensory feedback S</div><div class="v" id="sS">0.00</div></div>
+  </div>
+  <div class="chart"><canvas id="hist"></canvas></div>
+  <p class="cap"><b>Fig. 7</b> The last 30 seconds. Solid: urge. Dashed: threshold. Ticks: a pick. Picks start rare, then come faster as the threshold drops.</p>
+  <p class="basis">The model draws on three lines of research: behavioral accounts of BFRBs, where tension builds before the behavior and is relieved by it; habit research, where repeated actions shift from deliberate control to automatic routines run by the dorsal striatum; and the classic accumulate-to-threshold neuron model, in which a neuron gathers input over time, slowly leaks it away, and fires once a threshold is crossed. The urge in this prototype builds and discharges in the same way.</p>
+  <details class="adj"><summary>Adjust parameters</summary>
+  <div class="params" id="params"></div>
+  <div class="bar" style="border:0;padding-top:20px"><button class="copy" id="copy">Copy parameters as JSON</button><span class="cap" id="copied" style="margin:0"></span></div>
+  </details>
+  <details class="adj" style="margin-top:8px"><summary>Toward TouchDesigner</summary>
+  <table class="stack">
+    <thead><tr><th>In this prototype</th><th>TouchDesigner</th></tr></thead>
+    <tbody id="td"></tbody>
+  </table>
+  </details>
+  <p class="bridge"><a href="#prototype">Back at the top</a>, this is what you see moving: the plates' growth, running as a loop that won't stop.</p>
+</section>
+
+
+
+
+
+<footer></footer>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'), load=$('load');
+const fmtMB=n=>(n/1048576).toFixed(1);
+
+// ---------- params ----------
+const P={eps:0.036,a:0.12,b:0.25,lam:0.05,th0:1.0,beta:0.04,thMin:0.45,r:0.48,c:0.6,mu:0.8,loop:90,hs:3};
+const PDEF=[
+ ['eps','ε resting drive',0,0.1,0.002],['a','a urge growth gain',0,0.4,0.005],['b','b feedback gain',0,1,0.01],
+ ['lam','λ fade of urge',0,0.3,0.005],['th0','θ₀ starting threshold',0.4,2,0.01],['beta','β habit per pick',0,0.15,0.002],
+ ['thMin','θmin floor',0.1,1,0.01],['r','r relief',0,1,0.01],['c','c feedback per pick',0,2,0.01],
+ ['mu','μ fade of feedback',0.05,3,0.01],['loop','Loop length (s)',20,240,1],['hs','Model height ×',1,7.1,0.1]];
+
+// ---------- load data ----------
+const D=await (await fetch('assets/data.json')).json();
+const H=D.hours, cov={urge:D.coverage.urge.slice(),motor:D.coverage.motor.slice()};
+let G={urge:[],motor:[]};
+function growth(){for(const k of ['urge','motor']){const c=cov[k],g=c.map((v,i)=>i?Math.max(v-c[i-1],0):0);g[0]=g[1];const m=Math.max(...g)||1;G[k]=g.map(v=>v/m)}}
+growth();
+const interp=(arr,h)=>{const f=Math.min(Math.max((h-12)/12,0),9),i=Math.min(Math.floor(f),8),t=f-i;return arr[i]*(1-t)+arr[i+1]*t};
+
+// ---------- three setup ----------
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
+renderer.autoClear=false;
+stage.prepend(renderer.domElement);
+const T=D.table, TW=T.x1-T.x0, TD=T.z1-T.z0;
+const RW=720, RH=Math.round(RW*TD/TW);
+const rtOpt={type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false};
+let rtA=new THREE.WebGLRenderTarget(RW,RH,rtOpt), rtB=new THREE.WebGLRenderTarget(RW,RH,rtOpt);
+const quadGeo=new THREE.PlaneGeometry(2,2), orthoCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const fadeMat=new THREE.ShaderMaterial({uniforms:{tex:{value:null},k:{value:0.9}},depthTest:false,
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+ fragmentShader:`uniform sampler2D tex;uniform float k;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(tex,vUv).rgb*k,1.);}`});
+const fadeScene=new THREE.Scene(); fadeScene.add(new THREE.Mesh(quadGeo,fadeMat));
+
+// particles
+const NU=D.homes.urge.length, NM=D.homes.motor.length, NX=3000, N=NU+NM+NX;
+const px=new Float32Array(N), pz=new Float32Array(N), hx=new Float32Array(N), hz=new Float32Array(N), dx=new Float32Array(N), dz=new Float32Array(N),
+  br=new Float32Array(N), en=new Float32Array(N), ly=new Float32Array(N), ph=new Float32Array(N), sz=new Float32Array(N),
+  kind=new Uint8Array(N), tt=new Float32Array(N), sp=new Float32Array(N), off=new Float32Array(N), live=new Uint8Array(N);
+const pos2=new Float32Array(N*3);
+D.homes.urge.forEach((p,i)=>{hx[i]=p[0];hz[i]=p[1];ly[i]=p[2];kind[i]=0;live[i]=1;ph[i]=Math.random()*6.283;sz[i]=2.3});
+D.homes.motor.forEach((p,j)=>{const i=NU+j;hx[i]=p[0];hz[i]=p[1];ly[i]=p[2];kind[i]=1;live[i]=1;ph[i]=Math.random()*6.283;sz[i]=2.1});
+for(let i=0;i<N;i++){px[i]=hx[i];pz[i]=hz[i]}
+const pGeo=new THREE.BufferGeometry();
+pGeo.setAttribute('position',new THREE.BufferAttribute(pos2,3));
+pGeo.setAttribute('b',new THREE.BufferAttribute(br,1));
+pGeo.setAttribute('s',new THREE.BufferAttribute(sz,1));
+const pMat=new THREE.ShaderMaterial({uniforms:{T:{value:new THREE.Vector4(T.x0,T.z0,TW,TD)},scale:{value:RW/TW}},
+ transparent:true,depthTest:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute float b;attribute float s;uniform vec4 T;uniform float scale;varying float vb;
+  void main(){vb=b;vec2 q=(position.xz-T.xy)/T.zw*2.-1.;gl_Position=vec4(q,0.,1.);gl_PointSize=b>0.002?s*scale*1.25:0.;}`,
+ fragmentShader:`varying float vb;
+  void main(){vec2 d=gl_PointCoord-.5;float a=smoothstep(.5,.0,length(d));
+  vec3 c0=vec3(.23,.20,.09),c1=vec3(.56,.49,.25),c2=vec3(.72,.63,.39),c3=vec3(.95,.92,.82);
+  vec3 c=mix(c0,c1,smoothstep(0.,.3,vb));c=mix(c,c2,smoothstep(.3,.65,vb));c=mix(c,c3,smoothstep(.65,1.1,vb));
+  gl_FragColor=vec4(c*a*min(vb,1.5)*.8,1.);}`});
+const pScene=new THREE.Scene(); const pts=new THREE.Points(pGeo,pMat); pts.frustumCulled=false; pScene.add(pts);
+
+// 3D scene
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b0a06);
+const cam=new THREE.PerspectiveCamera(32,1,10,6000); cam.position.set(360,760,860);
+const ctl=new OrbitControls(cam,renderer.domElement); ctl.target.set(0,20,10); ctl.enableDamping=true; ctl.maxPolarAngle=1.45; ctl.minDistance=300; ctl.maxDistance=2600;
+const projU={projTex:{value:rtA.texture},T:{value:new THREE.Vector4(T.x0,T.z0,TW,TD)},pg:{value:1},lb:{value:0}};
+const surf=(base,amb)=>new THREE.ShaderMaterial({uniforms:{...projU,base:{value:new THREE.Color(base)},amb:{value:amb}},
+ vertexShader:`varying vec3 vW;varying vec3 vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform sampler2D projTex;uniform vec4 T;uniform vec3 base;uniform float amb;uniform float pg;uniform float lb;varying vec3 vW;varying vec3 vN;
+  void main(){vec3 n=normalize(vN);vec3 L=normalize(vec3(-.4,1.,.6));
+  float lit=amb*(1.+lb*.6)+(.22+lb*.42)*max(dot(n,L),0.)+lb*.07*max(dot(n,normalize(vec3(.6,.3,-.5))),0.);vec2 uv=(vW.xz-T.xy)/T.zw;float inR=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+  float face=pow(max(n.y,0.),.6);vec3 pr=texture2D(projTex,uv).rgb*face*inR*1.3*pg;
+  vec3 floorGlow=vec3(.020,.018,.010)*inR*face*pg;
+  gl_FragColor=vec4(base*lit+pr+floorGlow,1.);}`});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),surf(0x3a382f,.10)); ground.rotation.x=-Math.PI/2; scene.add(ground);
+const modelMat=surf(0xe9e6dc,.16);
+// 2D view
+const viewScene=new THREE.Scene();
+const viewMat=new THREE.ShaderMaterial({uniforms:{tex:{value:rtA.texture}},vertexShader:`varying vec2 vUv;void main(){vUv=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(tex,vUv).rgb*1.6,1.);}`});
+const viewPlane=new THREE.Mesh(new THREE.PlaneGeometry(TW,TD),viewMat); viewScene.add(viewPlane);
+const frame=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(TW,TD)),new THREE.LineBasicMaterial({color:0x3a3626})); viewScene.add(frame);
+const viewCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
+
+// load models with progress
+async function getBin(url,onp){const r=await fetch(url);const len=+r.headers.get('content-length')||0;const rd=r.body.getReader();const parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got,len)}
+ const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}const b64=JSON.parse(new TextDecoder().decode(buf)).b64,bin=atob(b64),out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out.buffer}
+const prog={urge:[0,0],motor:[0,0]};
+const showProg=()=>{const g=prog.urge[0]+prog.motor[0],t=prog.urge[1]+prog.motor[1];load.textContent=t?`Loading models ${fmtMB(g)} / ${fmtMB(t)} MB`:`Loading models ${fmtMB(g)} MB`};
+const meshes=[];
+function applyHeight(m){const ky=P.hs,{posA,norA,nv,g}=m,pos=g.attributes.position.array,nor=g.attributes.normal.array;for(let i=0;i<nv;i++){pos[i*3]=posA[i*3];pos[i*3+1]=posA[i*3+1]*ky;pos[i*3+2]=posA[i*3+2];let x=norA[i*3]/127,y=norA[i*3+1]/127/ky,z=norA[i*3+2]/127;const l=Math.hypot(x,y,z)||1;nor[i*3]=x/l;nor[i*3+1]=y/l;nor[i*3+2]=z/l}g.attributes.position.needsUpdate=true;g.attributes.normal.needsUpdate=true;g.computeBoundingSphere()}
+async function model(name){const m=D.models[name];const buf=await getBin(`assets/${name}.mesh.json`,(g,t)=>{prog[name]=[g,t];showProg()});
+ const nv=m.verts, posA=new Float32Array(buf,0,nv*3), norA=new Int8Array(buf,nv*12,nv*3), ind=new Uint32Array(buf,nv*12+nv*3+m.pad,m.indices);
+ const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));meshes.push({g,posA,norA,nv});applyHeight(meshes[meshes.length-1]);g.setIndex(new THREE.BufferAttribute(ind,1));
+ const mesh=new THREE.Mesh(g,modelMat);scene.add(mesh)}
+Promise.all([model('urge'),model('motor')]).then(()=>load.remove()).catch(e=>{load.textContent='Could not load the models.';console.error(e)});
+
+// ---------- paths ----------
+const uf=D.urgeFoot, mf=D.motorFoot, ucx=(uf.x0+uf.x1)/2, ucz=(uf.z0+uf.z1)/2, mcx=(mf.x0+mf.x1)/2, mcz=(mf.z0+mf.z1)/2;
+const bez=(P,t)=>{const u=1-t;return [u*u*u*P[0][0]+3*u*u*t*P[1][0]+3*u*t*t*P[2][0]+t*t*t*P[3][0],u*u*u*P[0][1]+3*u*u*t*P[1][1]+3*u*t*t*P[2][1]+t*t*t*P[3][1]]};
+const FWD=[[ucx,uf.z1-25],[ucx,uf.z1+45],[mcx,mf.z0-45],[mcx,mf.z0+25]];
+const FB=[[mf.x0+25,mcz],[T.x0+30,mcz],[T.x0+30,ucz],[uf.x0+25,ucz]];
+const HB=[[mf.x1-25,mcz],[T.x1-30,mcz],[T.x1-30,ucz],[uf.x1-25,ucz]];
+const strokes=D.strokes.map(pl=>{const L=[0];for(let i=1;i<pl.length;i++)L.push(L[i-1]+Math.hypot(pl[i][0]-pl[i-1][0],pl[i][1]-pl[i-1][1]));return {pl,L,len:L[L.length-1]}}).filter(s=>s.len>15);
+const along=(s,u)=>{const d=u*s.len;let i=1;while(i<s.L.length-1&&s.L[i]<d)i++;const a=s.L[i-1],b=s.L[i],t=b>a?(d-a)/(b-a):0;return [s.pl[i-1][0]*(1-t)+s.pl[i][0]*t,s.pl[i-1][1]*(1-t)+s.pl[i][1]*t]};
+
+// ---------- system ----------
+const S={t:0,U:0,S:0,n:0,reward:0,scr:[],hist:[],fires:[],clock:0};
+function resetLoop(){S.U=0;S.S=0;S.n=0;S.reward=0;S.scr=[];for(let i=NU+NM;i<N;i++){live[i]=0;br[i]=0}}
+let free=NU+NM;
+function spawn(k,x,z,t0,speed,o,size){for(let c=0;c<NX;c++){const i=NU+NM+((free-NU-NM+c)%NX);if(!live[i]){live[i]=1;kind[i]=k;px[i]=x;pz[i]=z;tt[i]=t0;sp[i]=speed;off[i]=o;sz[i]=size;br[i]=0;free=i+1;return i}}return -1}
+const theta=()=>Math.max(P.thMin,P.th0-P.beta*S.n);
+function fire(h){
+ const gm=interp(G.motor,h),M=S.U*(0.5+gm);S.U=Math.max(0,S.U-P.r*M);S.S+=P.c*M;S.n++;S.fires.push(S.clock);
+ const nh=Math.min(strokes.length,1+Math.round(M*4)),pick=strokes.map((s,i)=>[Math.random()*s.len,i]).sort((a,b)=>b[0]-a[0]).slice(0,nh);
+ S.scr.push({t0:0,D:0.7+1.8*M,cyc:1.5+Math.round(4*M),heads:pick.map(p=>({s:strokes[p[1]],ph:Math.random()<.5?0:Math.PI,x:0,z:0,vx:0,vz:0})),M});
+ const k=Math.round(30+110*M);for(let j=0;j<k;j++){const u=Math.floor(Math.random()*NU);if(ly[u]>(h-12)/12)continue;spawn(2,px[u],pz[u],0,0.9+Math.random()*0.8,(Math.random()-.5)*60,2.6)}
+ for(let j=0;j<6;j++)spawn(4,HB[0][0],HB[0][1],-j*0.04,0.10+Math.random()*0.05,(Math.random()-.5)*24,2.2);
+}
+function step(dt){
+ S.clock+=dt;const L=P.loop;S.t+=dt;if(S.t>=L){S.t-=L;resetLoop()}
+ const h=12+108*S.t/L, gu=interp(G.urge,h), lf=(h-12)/12;
+ S.U+=(P.eps+P.a*gu+P.b*S.S-P.lam*S.U)*dt; S.S-=P.mu*S.S*dt; S.reward*=Math.exp(-dt/1.2);
+ if(S.U>=theta())fire(h);
+ const th=theta(), I=Math.min(S.U/th,1.3), I2=I*I, ck=S.clock;
+ // scratch heads
+ const heads=[];
+ S.scr=S.scr.filter(e=>{e.t0+=dt;if(e.t0>e.D){S.reward+=0.5*e.M;return false}
+  const prog=e.t0/e.D, env=Math.sin(Math.PI*Math.min(prog,1));
+  for(const hd of e.heads){const u=(1-Math.cos(2*Math.PI*e.cyc*prog+hd.ph))/2;const [x,z]=along(hd.s,u);hd.vx=(x-hd.x)/dt;hd.vz=(z-hd.z)/dt;if(e.t0<=dt*1.5){hd.vx=hd.vz=0}hd.x=x;hd.z=z;heads.push([x,z,hd.vx,hd.vz,env*(0.6+e.M)]);
+   if(Math.random()<dt*S.S*40)spawn(3,x,z,0,0.32+Math.random()*0.15,(Math.random()-.5)*30,1.7)}
+  return true});
+ const R=16,R2=R*R;
+ for(let i=0;i<N;i++){
+  if(!live[i]){br[i]=0;continue}
+  const k=kind[i];
+  if(k===0){const a=Math.min(Math.max(lf-ly[i]+1,0),1);if(a<=0){br[i]=0;continue}
+   const amp=0.7+6*I2, f=0.6+7*I2, p=ph[i];
+   px[i]=hx[i]+amp*Math.sin(ck*f+p)+0.8*Math.sin(ck*0.37+p*3.1);
+   pz[i]=hz[i]+amp*Math.cos(ck*f*1.13+p*1.7)+I2*7;
+   br[i]=a*(0.10+0.55*Math.pow(I,1.8))*(0.7+0.3*Math.sin(ck*(1.5+6*I2)+p));
+  }else if(k===1){const a=Math.min(Math.max(lf-ly[i]+1,0),1);if(a<=0){br[i]=0;continue}
+   let e=en[i]*Math.exp(-dt*2.2);
+   for(const hd of heads){const ex=px[i]-hd[0],ez=pz[i]-hd[1],d2=ex*ex+ez*ez;if(d2<R2){const f=(1-Math.sqrt(d2)/R)*hd[4];e=Math.max(e,f);dx[i]+=hd[2]*dt*0.55*f;dz[i]+=hd[3]*dt*0.55*f}}
+   en[i]=e;const sp_=Math.exp(-dt*0.9);dx[i]*=sp_;dz[i]*=sp_;
+   px[i]=hx[i]+dx[i]+0.5*Math.sin(ck*0.5+ph[i]);pz[i]=hz[i]+dz[i]+0.5*Math.cos(ck*0.43+ph[i]);
+   br[i]=a*(0.07+1.1*e+0.25*Math.min(S.reward,1)*(0.6+0.4*Math.sin(ck*2+ph[i])));
+  }else{
+   tt[i]+=dt*sp[i];if(tt[i]<0){br[i]=0;continue}
+   if(k===4&&tt[i]>=1){tt[i]-=1}
+   if(tt[i]>=1){live[i]=0;br[i]=0;continue}
+   const t=tt[i];
+   if(k===2){const [x,z]=bez(FWD,t);const s=Math.sin(Math.PI*t);px[i]=x+off[i]*s;pz[i]=z;br[i]=1.15*Math.sin(Math.PI*Math.min(t*1.2,1))}
+   else if(k===3){const [x,z]=bez(FB,t);px[i]=x+off[i]*Math.sin(Math.PI*t);pz[i]=z;br[i]=0.55*Math.sin(Math.PI*t)}
+   else{const [x,z]=bez(HB,t);px[i]=x+off[i]*Math.sin(Math.PI*t);pz[i]=z;br[i]=(0.25+Math.min(S.n,40)/80)*(0.6+0.4*Math.sin(Math.PI*t))}
+  }
+ }
+ S.hist.push([S.clock,S.U,th]);while(S.hist.length&&S.hist[0][0]<S.clock-30)S.hist.shift();while(S.fires.length&&S.fires[0]<S.clock-30)S.fires.shift();
+}
+
+// ---------- UI ----------
+let playing=true, view='3d';
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',String(!playing))};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));resize()});
+let scrubbing=false;const sc=$('scrub');
+sc.addEventListener('input',()=>{scrubbing=true;const nt=sc.value/1000*P.loop;if(nt<S.t)resetLoop();S.t=nt});
+sc.addEventListener('change',()=>{scrubbing=false});
+function strip(el,k){el.innerHTML=H.map((h,i)=>`<figure data-i="${i}"><img src="assets/${k}_${String(h).padStart(3,'0')}.jpg" alt="${k} plate at ${h} hours"><figcaption>${h}h</figcaption><span class="cv num">${(cov[k][i]*100).toFixed(1)}</span></figure>`).join('')}
+strip($('stripU'),'urge');strip($('stripM'),'motor');
+$('params').innerHTML=PDEF.map(([k,l,mn,mx,st])=>`<div class="p"><label for="p_${k}"><span>${l}</span><span class="num" id="v_${k}">${P[k]}</span></label><input type="range" id="p_${k}" min="${mn}" max="${mx}" step="${st}" value="${P[k]}"></div>`).join('');
+PDEF.forEach(([k])=>$('p_'+k).addEventListener('input',e=>{const v=+e.target.value;if(k==='loop')S.t=S.t/P.loop*v;P[k]=v;if(k==='hs')meshes.forEach(applyHeight);$('v_'+k).textContent=v}));
+$('copy').onclick=async()=>{const txt=JSON.stringify({params:P,hours:H,coverage:cov,growthNormalized:G},null,1);try{await navigator.clipboard.writeText(txt);$('copied').textContent='Copied.'}catch(e){$('copied').textContent='Copy was blocked here.'}};
+const TDROWS=[['Plate data, 10 time points','Table DAT → DAT to CHOP, then Lookup CHOP driven by the loop timer'],['Loop clock 12 h → 120 h','Timer CHOP (cycle on), its fraction mapped to hours'],['Urge U builds and fades','Feedback CHOP + Math CHOP, or a Script CHOP running the same line'],['U crosses θ: a pick','Logic CHOP (U − θ > 0) → Trigger CHOP'],['Picks n, θ drops','Count CHOP → Math CHOP, clamped at θmin'],['Particles on the prints','Particles GPU or POPs, birth positions from the layer maps'],['Trails of picking','Feedback TOP with a Level TOP fade'],['Top-down projection on the prints','Camera from the projector position + Kantan Mapper / Stoner']];
+$('td').innerHTML=TDROWS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+const fx=v=>v.toFixed(2);
+function drawFormula(h){const gu=interp(G.urge,h),gm=interp(G.motor,h),hh=Math.round(h),lv=v=>`<span class="lv">${fx(v)}</span>`;
+ const rows=[
+ [`U ← U + ( ε + a·Gᵤ(h) + b·S − λ·U )·dt\nGᵤ(${hh}h) = ${lv(gu)}`,`The urge builds the way colonies spread across the urge plate. There's always a little of it; it builds faster when the plate is growing fast and while the last pick is still felt. Left alone, it slowly fades.`],
+ [`S ← S − μ·S·dt\nS = ${lv(S.S)}`,`The feeling a pick leaves on the skin, fading over a few seconds.`],
+ [`M = U·( 0.5 + Gₘ(h) )\nGₘ(${hh}h) = ${lv(gm)}`,`When the urge reaches θ, the motor picks. A stronger urge and faster growth on the motor plate make a harder pick.`],
+ [`U ← U − r·M\nS ← S + c·M\nn ← n + 1`,`A pick brings relief, but only part of the way. It leaves a feeling behind, and it is counted.`],
+ [`θ = max( θmin, θ₀ − β·n )\nθ = ${lv(theta())}`,`Every pick lowers the bar for the next one, until it can't go lower.`]];
+ $('formula').innerHTML=rows.map(r=>`<div class="fr"><div class="fx">${r[0]}</div><p class="fn">${r[1]}</p></div>`).join('')}
+function drawCurve(){const s=$('curveSvg'),W=s.clientWidth,Hh=s.clientHeight;if(!W)return;const pad={l:36,r:24,t:10,b:24},x=h=>pad.l+(h-12)/108*(W-pad.l-pad.r),y=v=>Hh-pad.b-v/0.6*(Hh-pad.t-pad.b);
+ const line=k=>H.map((h,i)=>`${i?'L':'M'}${x(h).toFixed(1)},${y(cov[k][i]).toFixed(1)}`).join('');
+ const ink=getComputedStyle(document.body).color, mute=getComputedStyle($('cu')).color;
+ const grid=[0,0.2,0.4,0.6].map(v=>`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="${mute}" stroke-opacity=".25"/><text x="${pad.l-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">${v*100}%</text>`).join('');
+ const ticks=H.filter((h,i)=>W>520||i%3===0).map(h=>`<text x="${x(h)}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="${mute}">${h}h</text>`).join('');
+ s.innerHTML=grid+ticks+`<path d="${line('urge')}" fill="none" stroke="${ink}" stroke-width="1.5"/><path d="${line('motor')}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="5 4"/><line id="mk" y1="${pad.t}" y2="${Hh-pad.b}" stroke="${ink}" stroke-width="1"/>`;
+ s._x=x}
+const ro=new ResizeObserver(()=>{drawCurve();resize()});ro.observe($('curve'));ro.observe(stage);
+const hc=$('hist'),hx2=hc.getContext('2d');
+function drawHist(){const W=hc.clientWidth,Hh=hc.clientHeight,dp=devicePixelRatio||1;if(hc.width!==W*dp){hc.width=W*dp;hc.height=Hh*dp}
+ hx2.setTransform(dp,0,0,dp,0,0);hx2.clearRect(0,0,W,Hh);const ink=getComputedStyle(document.body).color;const t1=S.clock,t0=t1-30,X=t=>(t-t0)/30*W,Y=v=>Hh-6-v/1.2*(Hh-18);
+ hx2.strokeStyle=ink;hx2.globalAlpha=.15;hx2.beginPath();hx2.moveTo(0,Hh-6);hx2.lineTo(W,Hh-6);hx2.stroke();hx2.globalAlpha=1;
+ hx2.lineWidth=1.5;hx2.beginPath();S.hist.forEach((p,i)=>i?hx2.lineTo(X(p[0]),Y(p[1])):hx2.moveTo(X(p[0]),Y(p[1])));hx2.stroke();
+ hx2.setLineDash([5,4]);hx2.lineWidth=1;hx2.beginPath();S.hist.forEach((p,i)=>i?hx2.lineTo(X(p[0]),Y(p[2])):hx2.moveTo(X(p[0]),Y(p[2])));hx2.stroke();hx2.setLineDash([]);
+ for(const f of S.fires){hx2.fillRect(X(f)-.5,0,1,8)}}
+
+// ---------- render ----------
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);}
+function fit2D(w,h){const a=w/h,ta=TW/TD,m=1.08;let hw,hh;if(a>ta){hh=TD/2*m;hw=hh*a}else{hw=TW/2*m;hh=hw/a}viewCam.left=-hw;viewCam.right=hw;viewCam.top=hh;viewCam.bottom=-hh;viewCam.updateProjectionMatrix()}
+let last=performance.now(),uiT=0;
+function frameLoop(now){
+ requestAnimationFrame(frameLoop);
+ let dt=Math.min((now-last)/1000,0.1);last=now;
+ if(playing&&!scrubbing){let r=dt;while(r>0){const d=Math.min(r,1/60);step(d);r-=d}}
+ else if(scrubbing){step(1/600)}
+ for(let i=0;i<N;i++){pos2[i*3]=px[i];pos2[i*3+2]=pz[i]}
+ pGeo.attributes.position.needsUpdate=true;pGeo.attributes.b.needsUpdate=true;pGeo.attributes.s.needsUpdate=true;
+ // projector buffer with trails
+ fadeMat.uniforms.tex.value=rtA.texture;renderer.setRenderTarget(rtB);renderer.clear();renderer.render(fadeScene,orthoCam);renderer.render(pScene,orthoCam);
+ [rtA,rtB]=[rtB,rtA];projU.projTex.value=rtA.texture;viewMat.uniforms.tex.value=rtA.texture;
+ renderer.setRenderTarget(null);
+ const W=stage.clientWidth,Hh=stage.clientHeight;renderer.setScissorTest(true);
+ const draw3=(x,w)=>{renderer.setViewport(x,0,w,Hh);renderer.setScissor(x,0,w,Hh);cam.aspect=w/Hh;cam.updateProjectionMatrix();ctl.update();renderer.clear();renderer.render(scene,cam)};
+ const draw2=(x,w)=>{renderer.setViewport(x,0,w,Hh);renderer.setScissor(x,0,w,Hh);fit2D(w,Hh);renderer.setClearColor(0x000000);renderer.clear();renderer.render(viewScene,viewCam);renderer.setClearColor(0x0b0a06)};
+ projU.pg.value=view==='model'?0:1;projU.lb.value=view==='model'?1:0;if(view==='2d')draw2(0,W);else draw3(0,W);
+ renderer.setScissorTest(false);
+ $('tag2d').textContent=view==='2d'?'Projector output, top down':view==='model'?'Models only':'';
+ uiT+=dt;if(uiT>0.1){uiT=0;const h=12+108*S.t/P.loop;
+  $('hr').textContent=Math.round(h)+'h';if(!scrubbing)sc.value=Math.round(S.t/P.loop*1000);
+  $('sU').textContent=fx(S.U);$('sT').textContent=fx(theta());$('sN').textContent=S.n;$('sS').textContent=fx(S.S);
+  $('hudL').textContent=view==='model'?'':`${Math.round(h)} h of growth`;$('hudR').textContent=view==='model'?'':(S.scr.length?'picking':(S.U/theta()>0.8?'urge rising':''));
+  const fi=Math.min(Math.floor((h-12)/12+0.5),9);document.querySelectorAll('.strip figure').forEach(f=>f.style.opacity=+f.dataset.i<=fi?1:.3);
+  $('cu').textContent=(interp(cov.urge,h)*100).toFixed(1)+'%';$('cm').textContent=(interp(cov.motor,h)*100).toFixed(1)+'%';
+  const mk=document.getElementById('mk'),s=$('curveSvg');if(mk&&s._x){const xx=s._x(h);mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}
+  drawFormula(h);drawHist()}
+}
+renderer.setClearColor(0x0b0a06);resize();drawCurve();requestAnimationFrame(frameLoop);
+}
+</script>
+</body>
+</html>
